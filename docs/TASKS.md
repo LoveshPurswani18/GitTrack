@@ -11,6 +11,11 @@ build on fixtures → lint, test, build → Playwright check for UI → coderabb
 Lines marked **(me)** need real data or my accounts. Claude Code stops and asks
 me to do them.
 
+**v3 (Phase 4 onward):** the tasks come from `docs/PLANS.md`. Once `develop` exists, a subphase
+branches off `develop` and its PR goes into `develop`; a release PR goes `develop` to `main`
+(CLAUDE.md, "Workflow"). Every user-visible change adds a line under `[Unreleased]` in
+`docs/CHANGELOG.md`.
+
 ---
 
 ## Phase 0 — Validation spike ✅ (13 Oct)
@@ -176,11 +181,225 @@ Severity, for `docs/temp/audit/result.md`: **High** = the token or work data is 
 - [x] **(me)** Share the URL only after the gate is verified (3.4, 3.5) (gate verified on production, 30 Oct)
 - [x] Keep `src/app/(app)/dev/live-check` (decided 30 Oct: it returns 404 in production and stays useful for live accuracy checks such as the 30 random IST days; remove it later only if it gets in the way)
 
+## Pre-development (v3) · `docs/v3-plan`
+
+Done on `docs/v3-plan` and merged to `main` in one PR. Nothing in Phase 4 onward starts before it merges.
+
+- [x] v3 proposal, decided plan (`docs/PLANS.md`), design brief, demo proposal, `CLAUDE.md` updates, changelog
+- [x] **(me)** Give `docs/design/v3-design-brief.md` and the heatmap reference image to Claude Chat; the screens and notes are in `docs/design/screens/v3/` (v2 screens moved to `docs/design/screens/v2/`)
+- [x] Review the designs; the owner's decisions are recorded at the end of the v3 design notes (29 Nov)
+- [x] Claude Chat fixes delivered and merged into `docs/design/screens/v3/` (assembled dashboards, compact phone controls, Settings entry, badge name, icons); the update folder is removed
+- [ ] **(me)** Optional: ask Claude Chat to correct the owner's sample name in the mockup PNGs (they still show the earlier misspelling; the name comes from GitHub in the app)
+- [x] **(me)** Decide the demo items (`docs/proposals/demo-mode.md` section 9): approved as written, 29 Nov
+- [x] **(me)** Decide the optional commit rhythm card: approved, 29 Nov (subphase 7.6)
+- [x] PRD: a v3 section (goals, definitions, success criteria); ARCHITECTURE: a pointer to the plan (each subphase updates the sections it changes)
+- [x] Housekeeping: docs reviewed against the decisions, references fixed, redundant files removed
+- [ ] Merge the v3 design notes into `docs/DESIGN.md` as each UI subphase starts (until then `DESIGN.md` points to the notes, and the notes win)
+- [ ] Commit the pre-development docs in atomic commits
+- [ ] **(me)** Push `docs/v3-plan` (about 65 MB of screens, so the push takes a while)
+- [ ] **(me)** Open the pre-development PR to `main`, merge it, and confirm the production deploy is unaffected (docs only)
+- [ ] **(me)** Create `develop` from `main` and protect it with a ruleset (no force pushes, no deletion)
+- **Done when:** `develop` exists and holds the v3 docs and designs.
+
+## Phase 4 — Foundation: store, accounts, settings
+
+### 4.0 CI and repo hygiene · `chore/ci`
+- [ ] `.github/workflows/ci.yml` on pull requests to `develop` and `main`: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build` with throwaway gate values (fixture data); `permissions: contents: read`; pinned action versions; no secrets, no GitHub token, no database URL
+- [ ] A separate dependency audit job (`pnpm audit --prod`); decide at review whether it blocks the merge
+- [ ] `.github/dependabot.yml`: weekly security updates for the npm packages
+- [ ] Restore `.coderabbit.yaml` with `develop` as a base branch
+- [ ] **(me)** Make the CI check required on `develop` and `main`
+- [ ] ARCHITECTURE (testing): describe the checks
+- **Done when:** a PR to `develop` shows the checks, and a deliberately failing test blocks the merge.
+
+### 4.1 Database and migrations · `feat/database`
+- [ ] **(me)** Create the Neon account and project with branches `production` (real data) and `dev` (fake data only, set as the project's default branch); put the `dev` pooled and direct connection strings in `.env.local` (Claude gives the exact steps when this subphase starts)
+- [ ] **(me)** Approve the dependencies: `drizzle-orm`, `pg`, and dev `drizzle-kit`
+- [ ] `src/lib/db/` (server-only): client from `DATABASE_URL` (pooled), Drizzle schema, migration script using the direct URL; tables `accounts` (username, role, key hash with salt and parameters, session version, disabled, created), `settings`, `login_attempts` (address stored as a keyed hash)
+- [ ] Generated SQL migrations committed; `pnpm db:generate` and `pnpm db:migrate` scripts
+- [ ] `DATABASE_URL` validated in `config.ts`; missing or malformed fails closed
+- [ ] Tests against a throwaway Postgres (a CI service container), including a migration from an empty database
+- [ ] ARCHITECTURE: a section for the store (tables, connections, branches); **(me)** add the new variable names to `.env.example` (Claude cannot edit `.env*`)
+- [ ] **(me)** Run the migration on `dev` and check the tables in the Neon console
+- **Done when:** migrations apply on `dev` and the app reads and writes a settings row there.
+
+### 4.2 Accounts, roles and session version · `feat/accounts`
+- [ ] scrypt hash and verify (Node `crypto.scrypt`, a unique salt per key, constant-time compare), with tests
+- [ ] The first v3 login with the existing key creates the owner row from `AUTH_KEY_HASH` and re-hashes the key with scrypt; once an owner exists the env value is not read
+- [ ] Cookie `v2.<account id>.<session version>.<expiry>.<signature>`; the proxy checks signature and expiry; `requireSession()` also reads the account (version, disabled, role) and returns the account and role; `requireOwner()`
+- [ ] Attempt limits: failures stored per address (keyed hash) and account, the delay grows, never a hard lockout; an unknown username gets the same message and timing (dummy scrypt)
+- [ ] Fails closed when the database is unreachable
+- [ ] Tests: wrong key, unknown-user timing, disabled account, expired and tampered cookie, an old v1 cookie refused, a version bump rejects old cookies
+- [ ] ARCHITECTURE section 14 rewritten for the new gate; CHANGELOG line (everyone signs in once after the release)
+- [ ] **(me)** Check the login on `dev` with your existing key
+- **Done when:** a login with the existing key works and creates the owner row, and bumping the session version rejects old cookies.
+
+### 4.3 Settings: work organisations · `feat/settings-orgs`
+- [ ] Settings route (owner only), from the design: the main work organisation and the external work organisations (add, remove)
+- [ ] Settings stored in the database, with `WORK_ORG` as the first default
+- [ ] Validate GitHub organisation names (letters, digits, single hyphens, up to 39 characters; no duplicates)
+- [ ] Decide the Work label when a page is built, from the repo owner and the current settings (not at fetch time): update `normalize.ts`, the view types and tests; fixtures gain a second made-up work organisation
+- [ ] ARCHITECTURE (sections 5, 6, 14), CHANGELOG
+- [ ] **(me)** Enter your main work org and the external client org in Settings and check the Work labels
+- **Done when:** adding an external org relabels its repos as Work without a refetch.
+
+### 4.4 Change key, logout and sessions · `feat/change-key`
+- [ ] Change key: confirm the current key, generate a long random key, show it once (not cached, not logged), save the scrypt hash and bump the session version in one statement, reissue this device's cookie
+- [ ] "Sign out everywhere" (bump the session version)
+- [ ] Profile menu with Log out replacing the Lock button; the Settings link for the owner only
+- [ ] `pnpm auth:set-owner-key`: creates or replaces the owner key; asks for the database URL with hidden input, shows the database host and asks for a yes, prints the new key once
+- [ ] A short runbook for a forgotten key (in ARCHITECTURE or an operations note)
+- [ ] Tests, including that the old key stops working after a change
+- [ ] **(me)** After your first successful database login on the deployed site, remove `AUTH_KEY_HASH` from Vercel
+- **Done when:** the old key stops working after a change and other devices are signed out.
+
+## Phase 5 — Demo mode
+
+### 5.1 Demo data and data path · `feat/demo-data`
+- [ ] Rich made-up fixtures from `docs/proposals/demo-mode.md`: the persona, eight repos, about 360 days of activity, about 30 pull requests in mixed states, a fixture profile and README
+- [ ] The data layer picks its source from the role: the demo role reads fixtures only
+- [ ] Isolation test: a demo session never calls the live client, the cache, the snapshot or settings (a fake client that throws)
+- **Done when:** the isolation test passes and the demo dashboard looks believable in both themes.
+
+### 5.2 Demo account and banner · `feat/demo-account`
+- [ ] `pnpm auth:set-demo-key`: creates, rotates or disables the demo account, with the same prompts and safeguards as the owner script
+- [ ] `DEMO_ENABLED` kill switch and the `disabled` flag, checked on every request; 24-hour demo sessions
+- [ ] Demo banner and "Sample data" caption, Refresh hidden for the demo, from the design
+- [ ] Settings, Change key and Refresh refuse the demo role on the server, with tests
+- [ ] Unlock-page states: too many attempts; the demo turned off looks like a wrong key
+- [ ] **(me)** Add `DEMO_ENABLED` in Vercel; run `auth:set-demo-key` against production when ready
+- [ ] ARCHITECTURE, CHANGELOG
+- **Done when:** with `DEMO_ENABLED` off a demo login fails and an open demo session is rejected on the next request.
+
+### 5.3 Developer badge · `feat/developer-badge`
+- [ ] Badge for the demo role only, from the design: icons for GitHub (Simple Icons path, CC0), LinkedIn (Bootstrap Icons path, MIT; keep the licence notice in a comment next to the SVG; Simple Icons no longer has LinkedIn) and email (Lucide Mail) (the destinations from your local `docs/temp/owner-links.md` go into the code); opens once per browser session, Escape closes, inert when closed, reduced motion respected
+- [ ] Tests for the open and close behaviour and the role check
+- **Done when:** it matches the design in both themes at 390 and 1280 px and works by keyboard.
+
+### 5.4 Demo README · `docs/demo-readme`
+- [ ] README demo section with the live link and the demo login (text from `docs/proposals/demo-mode.md` section 7)
+- [ ] **(me)** Approve the text and follow it once from a private window
+- **Done when:** a visitor can follow the README to a working demo.
+
+## Phase 6 — Fetch performance
+
+### 6.1 Measure · `feat/fetch-timings`
+- [ ] Per-step timing logs in the live fetch (durations and counts only; no repo or user names)
+- [ ] A short measurement checklist
+- [ ] **(me)** Run one live refresh and share the timing lines (staff do not run live mode)
+- **Done when:** we know which steps take most of the 40 to 47 seconds.
+
+### 6.2 Overlap and tune · `feat/fetch-parallel`
+- [ ] Run the independent steps together (the activity and pull request pages with the repo discovery; the pull request commits with the branch histories)
+- [ ] Tune the request concurrency with the measurements, watching for rate-limit errors
+- [ ] Identical output before and after (tests on the raw fixtures)
+- [ ] **(me)** Live check: the counts match and the new time
+- **Done when:** the numbers are unchanged and the measured time is lower.
+
+### 6.3 Snapshot and incremental refresh · `feat/fetch-incremental`
+- [ ] Snapshot table: the owner's last result, with when it was fetched
+- [ ] Keep the settled part (older commits, closed pull requests); refetch the recent part and the open pull requests; merge with de-duplication by sha
+- [ ] A full refresh as a safety net (periodic, plus a manual action for the owner)
+- [ ] Serve the snapshot while a refresh runs, so the first load after a deploy is not slow
+- [ ] Retention: one snapshot per owner; prune old login attempts
+- [ ] Tests: rewritten history, deleted branches, squash and rebase merges across the boundary
+- [ ] ARCHITECTURE sections 6 and 7, CHANGELOG
+- [ ] **(me)** Live verification against the profile counts
+- **Done when:** a refresh costs time in proportion to recent activity, and the first load after a deploy is fast.
+
+### 6.4 Warm-up job (only if still needed) · `feat/fetch-warmup`
+- [ ] Decide after 6.3 from the new timings; if needed, a secret-protected route called by a scheduled job
+
+## Phase 7 — Dashboard
+
+### 7.1 Hourly counts, daily pull request stats and date model · `feat/date-model`
+- [ ] Per-hour commit counts in the selected timezone (pure, tested, including a late-night IST commit)
+- [ ] Per-day pull request stats from the existing timestamps: opened, merged, closed without merging, open at the end of the day; the Repos filter applies; tests
+- [ ] The `date` control in the URL and the window bounds (364 days; no future dates)
+- [ ] The streak as of a given day, and per-day commit counts for the date picker's dots (pure, tested)
+- **Done when:** the metrics are tested and nothing in the UI changes yet.
+
+### 7.2 Date picker · `feat/date-picker`
+- [ ] Our own picker from the design: a single date, a calendar popover (sheet on phones), unavailable dates disabled, keyboard and screen reader support
+- [ ] A chosen date drives the stat cards, the heatmap, the chart, commits by project and pull requests
+- **Done when:** it matches the design in both themes at both widths and works by keyboard.
+
+### 7.3 Heatmap layouts and day card · `feat/heatmap-layouts`
+- [ ] Responsive larger blocks; layouts for Today or a picked date (hourly), 1W, 1M (calendar) and 6M and 1Y
+- [ ] The day card: preview on hover or focus (desktop), pinned on click or tap with a close control, content from 7.1
+- [ ] Empty and loading states per layout; accessible names; DESIGN.md and ARCHITECTURE updated
+- **Done when:** it matches the designs in both themes at 1280 px.
+
+### 7.4 Heatmap on phones · `feat/heatmap-mobile`
+- [ ] The phone approach from the design for 6M and 1Y (month-paged or scrolling), tappable blocks, the day card as a card or sheet
+- [ ] **(me)** Check on your phone
+- **Done when:** every day can be opened by touch at 390 px.
+
+### 7.5 Commit trend chart · `feat/trend-chart`
+- [ ] **(me)** Approve Recharts; confirm it works with React 19.3 before installing
+- [ ] The chart card from the design: per hour, day or week by range; Personal and Work series; tooltip; a text alternative
+- [ ] Loading, empty and one-point states
+- **Done when:** it matches the design in both themes at both widths.
+
+### 7.6 Commit rhythm card (optional, last in the phase) · `feat/commit-rhythm`
+- [ ] Pure, tested metric: commits by weekday and 4-hour slot in the selected timezone and range (including a late-night IST case)
+- [ ] The card from the design with the large blocks and the day card from 7.3; loading and empty states
+- **Done when:** it matches the design in both themes at both widths. Moves to the backlog if it slips.
+
+## Phase 8 — PWA
+
+### 8.1 Installable · `feat/pwa-install`
+- [ ] Web app manifest, icons (192, 512, maskable, Apple touch), theme and background colours, standalone display
+- [ ] Responsive polish across the app
+- [ ] The offline screen and the offline badge (site and app); the badge also reacts to failed loads
+- [ ] **(me)** Install on your phone and check
+- **Done when:** the app installs on iOS and the badge shows when the connection is lost.
+
+### 8.2 Offline last-data · `feat/pwa-offline`
+- [ ] **(me)** Approve the service worker approach
+- [ ] Service worker and device storage of the last shown data, per account; cleared on logout; "Offline, last updated" state
+- **Done when:** with no connection the app shows the last data with the badge, and logout removes it.
+
+### 8.3 Native feel · `feat/pwa-nav`
+- [ ] Bottom nav bar on phones (Dashboard, Today, Pull requests, Profile; Today and Pull requests appear once 9.1 and 9.2 exist), the same four links in the desktop header, and a back button, with safe areas
+- **Done when:** it matches the design on a phone in the installed app.
+
+### 8.4 Install guide (optional, last in the phase) · `feat/pwa-install-guide`
+- [ ] Check the current install steps for iOS Safari and Android Chrome in Apple's and Google's documentation (the steps vary by version)
+- [ ] "Install as app" entry in Settings and the guide page from the design: the device detected on the page, a visible switch between iPhone and iPad and Android, a direct install button where the browser offers one, an "already installed" state, a message for browsers that cannot install, the same entry in the account menu (for every account) and a Copy page link action
+- [ ] Tests for the device detection and the standalone check
+- [ ] **(me)** Try the guide on your iPhone and an Android device
+- **Done when:** each guide matches the design and an installed app shows "Already installed". Moves to the backlog if it slips.
+
+## Phase 9 — Companion
+
+### 9.1 Today view · `feat/today`
+- [ ] A Today screen: commits so far, projects, pull requests opened and merged, an hourly strip
+- **Done when:** it matches the design and the empty state reads factually.
+
+### 9.2 Open pull requests · `feat/open-prs`
+- [ ] Review-request and review-state queries (adds fetch time, so after Phase 6); open pull requests with their state (draft, review requested, changes requested, approved) and the ones waiting on you (the review-requested search)
+- [ ] **(me)** Live check
+- **Done when:** both lists match GitHub.
+
+### 9.3 Summary text · `feat/summary`
+- [ ] Template-based summary for today or this week, with a copy button (no LLM)
+- **Done when:** the copied text reads correctly for an active and an empty day.
+
+## Release checklists (v3)
+
+For each of `v3.0.0` (phases 4 to 7), `v3.1.0` (phase 8), `v3.2.0` (phase 9):
+- [ ] The release PR `develop` to `main`, titled "FEAT: release GitTrack vX.Y.Z", carries the version bump and the changelog rename
+- [ ] **(me)** Migrations applied on the production database before the release PR merges; `DATABASE_URL` set in Vercel Production (first release only); `DEMO_ENABLED` set
+- [ ] **(me)** Merge, confirm the production deploy, tag and create the GitHub release, check the live site
+- [ ] **(me)** After v3.0.0 is stable: the product video with Remotion (own repository, fixture data only)
+
 ## After the MVP
 
-Not broken into tasks yet; see the PRD roadmap. In order: full authentication (only if the app
-goes multi-user or public; the access key gate in 3.4 covers single-user use) → MCP read
-tools → `/git-track` session logging + database → branch tracking and goals.
+Not broken into tasks yet; see the PRD roadmap. The database and the owner and demo accounts are now
+Phase 4 and 5. Still later, in order: MCP read tools → `/git-track` session logging → branch
+tracking and goals → sign in with GitHub (only if the app goes public) → the profile README in the
+app → notifications (no practical use yet).
 
 ## Parking lot
 
