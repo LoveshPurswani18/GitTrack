@@ -2,7 +2,8 @@
 
 The single source of truth for how GitTrack looks and behaves. Read this before any UI work. If the code and this file disagree, this file wins; if the design must change, change this file first, then the code.
 
-- **Screens:** `docs/design/screens/*.png` (light and dark of every screen; see [Screen index](#13-screen-index)).
+- **Screens:** `docs/design/screens/v2/` (the v2 screens) and `docs/design/screens/v3/` (the v3 screens, with their notes); light and dark of every screen. See [Screen index](#13-screen-index).
+- **v3 additions:** the new components, tokens (shadow-raised, scrim, z layers, durations, block radii, heat-ink), motion and screens are specified in `docs/design/screens/v3/gittrack-v3-design/v3-design-notes.md` and `docs/design/screens/v3/gittrack-install-guide-design/install-guide-notes.md`. Where they differ from this file, those notes win until they are merged here.
 - **Logos:** `public/icon.svg`, `public/logo-ink.svg`, `public/logo-white.svg`.
 - **Tokens:** section 3 lists every value. Generate `src/app/tokens.css` from it (section 3.6); never hand-pick values elsewhere.
 
@@ -14,7 +15,7 @@ GitTrack is a minimal developer tool: flat neutral surfaces, one green accent, n
 
 1. **Numbers first.** Every screen leads with a number in `metric-xl` or `metric`, with its label above it in `label` / `text-muted`.
 2. **One accent.** Green (`accent`) means activity or the current selection. Nothing decorative uses colour. The one exception is PR status dots, which use GitHub's own open green and merged purple so they read the same as on github.com.
-3. **Flat.** Solid `surface` with a 1px `border`. No card shadows, no blur, no gradients, no glass. `shadow-popover` is the only shadow.
+3. **Nearly flat.** Solid `surface` with a 1px `border`. Cards carry a very light shadow (`shadow-raised`, light theme only) and floating layers carry `shadow-popover`; nothing else casts a shadow. No blur, no gradients, no glass. (Elevation levels: v3 notes section 0, decided 29 Nov 2026.)
 4. **Honest data.** Never hide a zero, never animate a number into place, and always show the range and timezone near a value.
 5. **Work is labelled, not hidden.** WhatBuilds repos and PRs show their real names and titles, followed by a "Work" tag.
 
@@ -108,7 +109,8 @@ Desktop page body: 40px top, 48px bottom. Stat cards use 20px × 24px padding on
 | `radius-full` | 9999px | Avatars, status dots, bars |
 | Heatmap cell | 2px | Fixed |
 | Border | 1px | Every edge |
-| `shadow-popover` | light `0 8px 24px rgba(15,23,42,.12)`, dark `0 8px 24px rgba(0,0,0,.6)` | Open timezone list and tooltips only |
+| `shadow-raised` | light `0 1px 2px rgba(15,23,42,.06)`, dark none | Level 1 cards in the light theme (dark cards are already lighter than the page) |
+| `shadow-popover` | light `0 8px 24px rgba(15,23,42,.12)`, dark `0 8px 24px rgba(0,0,0,.6)` | Every floating layer: popovers, the timezone list, tooltips, sheets, the developer badge, the heatmap day card |
 
 ### 3.5 Sizes and layers
 
@@ -333,7 +335,7 @@ Single column, 16px gutters, 16px gaps; the changes listed per component above. 
 
 ## 12. Verifying a UI change
 
-1. Compare the page against its PNG in `docs/design/screens/` at the same width (1280 or 390), in light and dark. Ignore the differences listed under "Known differences" in section 13.
+1. Compare the page against its PNG in `docs/design/screens/v2/` or `v3/` at the same width (1280 or 390), in light and dark. Ignore the differences listed under "Known differences" in section 13.
 2. Check every state the component can be in (`/dev/components`).
 3. Tab through the page: every control is reachable and shows the focus ring.
 4. Search the diff for hex colours, `shadow`, `blur` and off-scale spacing; there should be none outside `tokens.css`.
@@ -341,6 +343,8 @@ Single column, 16px gutters, 16px gaps; the changes listed per component above. 
 With the Playwright MCP, ask Claude Code to screenshot the page at 1280×800 and 390×844 in both themes and compare them against the PNGs. Claude Code always runs these checks with `GITHUB_DATA=fixtures`, so work names in its screenshots are the made-up fixture ones. The access gate (§7.4) applies to those runs: Claude Code starts its own server with throwaway gate values and unlocks before it screenshots a signed-in page.
 
 ## 13. Screen index
+
+The v2 screens below are in `docs/design/screens/v2/`. The v3 screens (about 365 PNGs, named `<screen>[-state]-<desktop|mobile>-<theme>.png`) are in `docs/design/screens/v3/`; their index and states are in the v3 notes.
 
 The screens use sample data. Text in square brackets is a placeholder (work repo names, PR titles, bio, join date) and comes from GitHub in the app.
 
