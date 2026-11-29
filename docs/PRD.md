@@ -2,6 +2,8 @@
 
 Oct 13, 2026 · @Lavesh.Dev
 
+> v3 (Nov 2026) is described in the section "v3" below. The rest of this document describes the v2 MVP; where v3 changes a definition or a non-goal, the v3 section says so.
+
 ## Overview
 
 GitTrack v2 is a personal dashboard that shows, accurately and at a glance, how consistently I write and ship code across personal and work repos. It replaces the v1 app, whose numbers were wrong because it relied on the GitHub Events API.
@@ -117,6 +119,42 @@ Each phase starts in Claude Code plan mode from this PRD, with `CLAUDE.md` holdi
 4. **Learning:** the whole cycle — spec, plan, build, test, deploy — was done with Claude Code.
 
 The longer-term measure is whether my active days per week rise in the month after launch.
+
+## v3
+
+Decided 29 Nov 2026. The plan, phases and decisions are in `docs/PLANS.md`; how it was decided is in `docs/proposals/V3-proposal-plan.md`.
+
+**Goals**
+
+1. A daily companion on the phone: installable, an offline badge and last-data offline, a Today view, open pull requests and a template-based standup summary.
+2. Safe to show to someone else: a demo account that only ever sees made-up sample data.
+3. Fix the v2 gaps found in daily use: work from client organisations counted as personal, a heatmap that wastes space and cannot be tapped on a phone, a manual key change, and a refresh that takes 40 to 47 seconds.
+
+**What changes from the MVP non-goals.** A database is now in scope (accounts, settings, login attempts and one activity snapshot for the owner), and there are two accounts, the owner and a demo account. Still out of scope: other users, signing in with GitHub, notifications, an LLM-written summary, goals, a contact form.
+
+**Definitions added or changed**
+
+| Term | Definition |
+| --- | --- |
+| Work repo (changes) | A repo owned by the main work organisation or by one of the external work organisations set in Settings. Shown by name with the "Work" tag. The label is decided when a page is built, so a Settings change applies at once |
+| Personal repo (changes) | Any repo that is not a work repo |
+| Data window | The last 364 days. Dates outside it cannot be picked |
+| Commits by hour | Commits per hour in the selected timezone, from each commit's author timestamp (UTC) |
+| PR closed without merging | A PR of mine closed and not merged, counted on its close day |
+| PR open at the end of a day | A PR created on or before that day and neither merged nor closed by the end of it, within the data window |
+| Streak as of a day | The run of consecutive active days ending on that day |
+| Commit rhythm | Commits by weekday and 4-hour slot across the selected range and timezone |
+| Trend point | One point per hour (Today or a picked date), per day (1W, 1M) or per week (6M, 1Y) |
+
+**Success criteria**
+
+1. The first v3 login with the existing key works and creates the owner account; changing the key ends every other session; the old key stops working.
+2. A demo session never reaches live GitHub data, the cache, the snapshot or settings (tested), and shows only made-up names.
+3. Adding an external work organisation labels its repos Work without a refetch.
+4. Existing counts are unchanged: the live check of today's numbers still matches the GitHub profile (the v2 accuracy bar).
+5. Every day in the heatmap can be opened by touch at 390 px, and the day card shows commits and pull request counts.
+6. The first load after a deploy no longer waits for a full GitHub fetch, and a refresh is measurably faster than today (the target is set after the measurement in subphase 6.1).
+7. The app installs on iOS and Android, shows an offline badge, and shows the last data when offline.
 
 ## Risks, open questions and what comes next
 
