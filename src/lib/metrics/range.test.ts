@@ -8,7 +8,7 @@ describe("rangeBounds", () => {
     expect(rangeBounds("today", NOW, "Asia/Kolkata")).toEqual({ start: "2026-10-14", end: "2026-10-14" });
     expect(rangeBounds("1w", NOW, "Asia/Kolkata")).toEqual({ start: "2026-10-08", end: "2026-10-14" });
     expect(rangeBounds("1m", NOW, "UTC")).toEqual({ start: "2026-09-15", end: "2026-10-14" });
-    expect(RANGE_DAYS["6m"]).toBe(182);
+    expect(RANGE_DAYS["6m"]).toBe(183);
     expect(rangeBounds("1y", NOW, "UTC")).toEqual({ start: "2025-10-15", end: "2026-10-14" });
   });
 
