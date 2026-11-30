@@ -101,3 +101,25 @@ jobs:
         with:
           # Print to the log. The default uploads SARIF and would need `security-events: write`.
           advanced-security: false
+
+  dependency-review:
+    # Fails a pull request that adds a dependency with a known vulnerability of moderate severity or higher.
+    # It relies on GitHub's dependency graph, which reads `pnpm-lock.yaml` (checked 2026-11-30).
+    # Pull requests only: it compares the base and the head of a pull request, so there is
+    # nothing to compare on the weekly schedule. GitHub's own action, pinned by SHA like the
+    # others. It is not a required check.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          # Check every dependency scope: the action only checks runtime dependencies by default,
+          # and build tooling is in scope here.
+          fail-on-scopes: runtime, development, unknown
+          # This job checks vulnerabilities only; licences are out of scope.
+          license-check: false

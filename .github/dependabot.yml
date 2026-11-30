@@ -1,8 +1,11 @@
-# Only the GitHub Actions pins are updated here. There is deliberately no npm entry:
-# - Dependabot security updates do not follow `target-branch`, so they would not target `develop`.
-# - GitHub's documentation says the dependency graph does not read a pnpm 12 lockfile
-#   written as two YAML documents, as this one is (docs.github.com, read 2026-11-30).
-# The weekly `audit` job in .github/workflows/ci.yml covers npm advisories instead.
+# Only the GitHub Actions pins get version updates here. There is deliberately no npm entry:
+# routine npm version updates are not wanted (Next.js is pinned on purpose).
+# Dependabot security updates are a repository setting, not part of this file. They can open pull
+# requests for npm and for Actions, they do not follow `target-branch` and they skip the cooldown,
+# so such a pull request targets `main`: retarget it to `develop`, or close it and make the fix on
+# `develop`. npm advisories also come from Dependabot alerts (GitHub's dependency graph reads
+# `pnpm-lock.yaml`; checked 2026-11-30) and from the weekly `audit` job in
+# .github/workflows/ci.yml.
 # A new action version is proposed only after it has been out for 7 days (`cooldown`), the same
 # wait the install rules in pnpm-workspace.yaml apply to npm packages. Dependabot's documentation
 # says cooldown applies to version updates only, not to security updates.
