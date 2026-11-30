@@ -3,6 +3,9 @@
 # - GitHub's documentation says the dependency graph does not read a pnpm 12 lockfile
 #   written as two YAML documents, as this one is (docs.github.com, read 2026-11-30).
 # The weekly `audit` job in .github/workflows/ci.yml covers npm advisories instead.
+# A new action version is proposed only after it has been out for 7 days (`cooldown`), the same
+# wait the install rules in pnpm-workspace.yaml apply to npm packages. Dependabot's documentation
+# says cooldown applies to version updates only, not to security updates.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,3 +14,5 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
