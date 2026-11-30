@@ -33,8 +33,10 @@ The decided plan for v3. `docs/TASKS.md` gets its v3 tasks from this file, phase
 - `develop` always builds and passes its tests. A merge to `develop` does not deploy to production; Vercel builds a preview of it.
 - Before a release PR merges, database migrations are applied to the production database (a release-checklist item).
 - Every subphase starts in plan mode, and its plan is approved before any code is written; commits and PRs follow the rules in `CLAUDE.md`, and a CodeRabbit review runs before a PR is opened.
-- CodeRabbit's GitHub reviews: restore `.coderabbit.yaml` with `develop` as a base branch (subphase 4.0).
+- CodeRabbit's GitHub reviews: restore `.coderabbit.yaml` with `develop` and the feature-branch patterns as base branches (subphase 4.0).
 - Every user-visible change adds a line under `[Unreleased]` in `docs/CHANGELOG.md`.
+
+**Stacked PRs (decided 30 Nov).** Every subphase is classified when its plan is approved: *stack* (small, not critical, and dependent on the previous subphase) or *solo* (any of: critical, meaning sign-in, keys, sessions, roles, demo-data isolation, or database schema and migrations; needs the owner's live check that the next subphase would build on; huge, roughly 600 or more hand-written changed lines, not counting images, the lockfile or generated files). A stack subphase may be built as a stack: it keeps its own branch and PR, its branch is created off the previous subphase's branch, and its PR targets that branch. A stack is at most 4 PRs deep. A solo subphase is a barrier: it gets its own thorough review and is merged into `develop` before the next subphase starts, and the next one starts from the updated `develop`. Independent subphases still branch off `develop` in parallel. Each PR keeps its own plan approval, local checks, CodeRabbit review and CI run, and carries a short stack map (order, base, what to review first). A stack is reviewed in one session and merged bottom to top into `develop` with merge commits (no squash), retargeting each next PR to `develop` after the one below it merges, and updating its branch from `develop` first if `develop` moved, so CI runs on the real combination. Never force-push to update a stack: a change to a lower branch is merged forward into the branches above it. When a subphase is planned, staff say whether it can stack.
 
 **Staff never run live mode.** Anything that needs real GitHub data is a "(me)" task: a script or checklist that you run.
 
@@ -62,6 +64,7 @@ The decided plan for v3. `docs/TASKS.md` gets its v3 tasks from this file, phase
 | Brand icons | Inline SVG, no dependency (the installed Lucide has none). GitHub: the Simple Icons path (CC0, checked against v16.39.0). LinkedIn: Simple Icons no longer includes it, so the Bootstrap Icons 1.13.2 mark (MIT, viewBox 0 0 16 16) with its licence notice kept in a code comment. |
 | Contact on the badge | Three icon buttons: GitHub, LinkedIn, email. The link name shows as a label in the same row on hover or focus (no tooltip). No contact form. |
 | Naming | Settings fields are "Main work organisation" and "External work organisations". |
+| CI and supply-chain checks | Decided 30 Nov. CI uses only GitHub's own actions plus corepack; the audit job is visible but not required and also runs weekly; Dependabot covers only the Actions pins, into `develop` (it cannot cover npm security updates here). Hardening (4.0b): a 7-day delay before new package versions are installed, `trustPolicy: no-downgrade`, no git or tarball sub-dependencies, registry signature checks, dependency review, zizmor, Socket and CodeQL. Later: type-aware lint and a coverage report without a threshold (4.5), an automated gate smoke test (4.2). No Prettier, for now. |
 | Releases | `v3.0.0`: phases 4 to 7. `v3.1.0`: phase 8. `v3.2.0`: phase 9. |
 | Summary text | Built from a template (no LLM). |
 
@@ -72,11 +75,21 @@ Each subphase lists its branch, what it delivers, what it depends on, when it is
 ### Phase 4: Foundation (store, accounts, settings)
 
 **4.0 CI and repo hygiene** · `chore/ci`
-- GitHub Actions workflow on pull requests to `develop` and `main`: install with the frozen lockfile, lint, test, build with throwaway values (fixture data), a dependency audit job. Minimal permissions, pinned actions, no secrets, no GitHub token, no database URL in CI.
-- `.github/dependabot.yml` for security updates (weekly).
-- Restore `.coderabbit.yaml` naming `develop` as a base branch.
-- Needs you: create `develop` from `main`, protect it, make the CI check required.
+- GitHub Actions workflow on every pull request, whatever its base branch (so stacked pull requests show their checks). A `checks` job: install with the frozen lockfile, lint, type check (`pnpm typecheck`), test, build with throwaway values (fixture data). A separate `audit` job: `pnpm audit --prod`, run on every pull request and once a week on a schedule so a failure notifies you (GitHub runs scheduled workflows only from the default branch, so the weekly run starts once the workflow is on `main`); it is shown on the pull request but is not a required check. Only GitHub's own actions, with pnpm enabled through corepack from `packageManager`. Minimal permissions, actions pinned to a commit SHA, no secrets, no GitHub token, no database URL in CI.
+- `.github/dependabot.yml`: weekly pull requests into `develop` for the GitHub Actions version pins only. Dependabot cannot give this repository npm security updates: they do not follow `target-branch`, and GitHub's documentation says the dependency graph does not read a pnpm 12 lockfile written as two YAML documents (the format here). The `audit` job is the npm signal. No routine npm version-bump pull requests.
+- Restore `.coderabbit.yaml` naming `develop` and the feature-branch patterns (`^feat/.*`, `^fix/.*`, `^chore/.*`, `^docs/.*`, anchored because CodeRabbit matches without anchoring) as base branches, so stacked pull requests are reviewed too.
+- Needs you: after the first CI run on the pull request, make the `checks` check required on the `develop` and `main` rulesets (both exist already), with "Require branches to be up to date before merging" turned on (a stacked pull request retargeted to `develop` would otherwise keep a green result from a run against its old base) and the check's source set to GitHub Actions.
 - Done when: a PR to `develop` shows the checks, and a deliberately failing test blocks it.
+
+**4.0b Supply-chain and code-security hardening** · `chore/security-hardening`
+- `pnpm-workspace.yaml`: `minimumReleaseAge` set explicitly to 10080 (7 days; `minimumReleaseAgeExclude` is the escape hatch for an urgent patch), `trustPolicy: no-downgrade` (an install fails if a package lost provenance compared with its earlier releases), `blockExoticSubdeps: true`. The build-script allowlist stays minimal (only `unrs-resolver`). `packageManager` in `package.json` gets an integrity hash (`corepack use pnpm@12.14.0` writes `pnpm@12.14.0+sha512...`; redone on every pnpm upgrade). Each setting is checked against pnpm 12.14.0 before it is committed.
+- `pnpm audit signatures` (registry signatures of the installed packages) runs in a job that installs the packages; whether that is `checks` or a new job is settled when 4.0b is built, because the `audit` job installs nothing.
+- A dependency review job (GitHub's own action): fails a pull request that adds a dependency with a high or critical known vulnerability. It relies on GitHub's dependency graph, which per GitHub's documentation does not read a pnpm 12 lockfile written as two YAML documents (this repository's format), so first check that it sees anything (for example on a throwaway pull request that adds a known-vulnerable package); if it does not, drop the job and rely on the `audit` job, which reads the lockfile directly.
+- A zizmor job that lints the workflow files (a third-party action, pinned by SHA, analysis only).
+- Socket's GitHub app, which flags malicious package behaviour (install scripts, obfuscation, network access) when a pull request changes dependencies. Free for open source repositories per Socket's FAQ (checked 30 Nov); no code in the repository.
+- Needs you: turn on Dependabot alerts and security updates (they may report nothing for npm while the lockfile has two YAML documents; the audit job is the npm signal); enable CodeQL default setup and check that it runs on a pull request into `develop` (if it does not, a workflow file is added); require SHA-pinned actions, allow only GitHub-owned actions plus the zizmor action, and keep approval for first-time contributors' workflows (a pull request can edit the workflow that checks it, so you read every change to `.github/`, `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` before merging; optionally add a CODEOWNERS file for those paths); enable the non-provider secret-scanning patterns; install the Socket app; decide which of the new jobs become required checks.
+- Depends on: 4.0.
+- Done when: every setting above is on and verified, an install of a dependency younger than 7 days is refused, and the pull request shows the new checks.
 
 **4.1 Database and migrations** · `feat/database`
 - Neon project, `src/lib/db/` (server-only), the Drizzle schema and generated SQL migrations with a migration script, tables `accounts`, `settings`, `login_attempts`; `DATABASE_URL` validated at start (fails closed); tests against a throwaway Postgres in CI.
@@ -85,6 +98,7 @@ Each subphase lists its branch, what it delivers, what it depends on, when it is
 
 **4.2 Accounts, roles and session version** · `feat/accounts`
 - scrypt hashing and verification; the owner seeded from the existing key at the first login; the v2 cookie; `requireSession()` returning the account and role; `requireOwner()`; attempt limits; role routing stub for demo.
+- An automated gate smoke test in CI (replacing the manual checks in `docs/ARCHITECTURE.md` section 13): build, start, then `curl` with no cookie, a forged, an expired and an other-secret cookie must get a redirect or 401 and no data.
 - Depends on: 4.1.
 - Done when: a login with the existing key works and creates the owner row; bumping the session version rejects old cookies; tests cover wrong key, unknown user timing, disabled account, expired and tampered cookies.
 
@@ -98,6 +112,11 @@ Each subphase lists its branch, what it delivers, what it depends on, when it is
 - Depends on: 4.2 and the designs.
 - Needs you: after the first database login, remove `AUTH_KEY_HASH` from Vercel.
 - Done when: the old key stops working after a change and other devices are signed out.
+
+**4.5 Strict lint and coverage** · `chore/lint-strict`
+- Type-aware ESLint rules (for example `no-floating-promises` and `no-misused-promises`, which matter for async server actions) and the findings they raise fixed; a coverage report in CI from `@vitest/coverage-v8` with no threshold; `knip` for unused code and dependencies is optional. No Prettier.
+- Depends on: 4.0b. Built right after 4.0b, as the third PR of the first stack (decided 30 Nov). The dev dependencies are approved when this subphase starts.
+- Done when: the new lint rules pass in CI and the coverage report appears on a pull request.
 
 ### Phase 5: Demo mode
 
@@ -150,7 +169,7 @@ Each subphase lists its branch, what it delivers, what it depends on, when it is
 ### Suggested order
 
 1. Pre-development PR to `main`; create `develop`.
-2. 4.0, then 4.1, then 4.2.
+2. 4.0, 4.0b and 4.5 as one stack of three; then 4.1, then 4.2.
 3. While designs are produced: 6.1, 6.2 and 7.1 (no new UI).
 4. 4.3, 4.4; then Phase 5; then 6.3.
 5. 7.2 to 7.5 as the designs arrive; release `v3.0.0`.
@@ -162,7 +181,7 @@ Settings, change key and the profile menu: 4.3, 4.4. Demo banner, badge and demo
 
 ## 7. Dependencies to approve (when their subphase starts)
 
-`drizzle-orm`, `pg` and `drizzle-kit` (4.1), Recharts (7.5), a service worker approach (8.2), a Markdown sanitizer (only if the profile README is built). Nothing is added without your approval.
+`drizzle-orm`, `pg` and `drizzle-kit` (4.1), `@vitest/coverage-v8` and optionally `knip` (4.5), Recharts (7.5), a service worker approach (8.2), a Markdown sanitizer (only if the profile README is built). Third-party tools and services in CI (zizmor, Socket; 4.0b) were approved on 30 Nov. Nothing else is added without your approval.
 
 ## 8. Risks
 
@@ -175,6 +194,7 @@ Settings, change key and the profile menu: 4.3, 4.4. Demo banner, badge and demo
 | Incremental refresh misses rewritten history | A periodic or manual full refresh |
 | Changes reach production only at release | Migrations before the release PR; preview builds of `develop`; CI on every PR |
 | Existing cookies end at the v3 release | One sign-in per device; stated in the changelog |
+| A poisoned npm package version reaches the app or CI | 7-day delay for new versions, trust policy, no install scripts except the one allowed, registry signature checks, Socket and dependency review on every dependency change, Dependabot alerts (4.0b). The advisory audit alone cannot see a version that is too new to have an advisory. |
 
 ## 9. Documents to update as v3 lands
 

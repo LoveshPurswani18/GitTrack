@@ -436,6 +436,25 @@ and saves it to `localStorage` (DESIGN.md §9). A tiny inline script in
 
 - `pnpm test` runs Vitest on `lib/metrics` and `lib/github` (normalize, the client with a fake `fetch`, errors, live fetch and the dashboard states).
 - `pnpm lint` and `pnpm build` must pass before any commit proposal.
+- `pnpm typecheck` runs `next typegen && tsc --noEmit`. The `typegen` step comes first because Next
+  generates the global `LayoutProps` type, so a plain `tsc --noEmit` fails on a clean tree.
+- CI (`.github/workflows/ci.yml`) has two jobs. `checks` runs on every pull request, whatever its
+  base branch (so a stacked pull request shows its checks too): `pnpm install --frozen-lockfile`,
+  `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, on Node 24 with pnpm from
+  `packageManager` through corepack. `audit` runs `pnpm audit --prod` on
+  the same pull requests and again every Monday, so a new advisory shows up without a pull request;
+  it fails on any advisory of low severity or higher and is not a required check. GitHub runs
+  scheduled workflows only from the default branch, so the weekly run starts once this workflow is
+  on `main`, and it audits `main`. `checks` is meant to be a required check in the repository
+  rulesets, set by me after its first run.
+- CI uses fixture data, fake gate values (`AUTH_KEY_HASH`, `AUTH_COOKIE_SECRET`, `GITHUB_USERNAME`)
+  set in the workflow, and no secrets: no `secrets.*`, no token passed to a step, no database URL,
+  no live GitHub data, and no deploy. The token is read-only, and every action is pinned to a
+  full commit SHA.
+- Dependabot (`.github/dependabot.yml`) updates only those action pins, weekly, into `develop`. It
+  has no npm entry: its security updates do not follow `target-branch`, and GitHub's documentation
+  says the dependency graph does not read a pnpm 12 lockfile written as two YAML documents, so the
+  `audit` job covers npm.
 - UI: Playwright MCP screenshots at 1280×800 and 390×844, light and dark,
   compared against `docs/design/screens/v2/` or `v3/` (DESIGN.md §12). Always use fixtures. The gate applies:
   run your own server on another port with throwaway `AUTH_KEY_HASH`, `AUTH_COOKIE_SECRET` and

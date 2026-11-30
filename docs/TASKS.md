@@ -195,22 +195,43 @@ Done on `docs/v3-plan` and merged to `main` in one PR. Nothing in Phase 4 onward
 - [x] PRD: a v3 section (goals, definitions, success criteria); ARCHITECTURE: a pointer to the plan (each subphase updates the sections it changes)
 - [x] Housekeeping: docs reviewed against the decisions, references fixed, redundant files removed
 - [ ] Merge the v3 design notes into `docs/DESIGN.md` as each UI subphase starts (until then `DESIGN.md` points to the notes, and the notes win)
-- [ ] Commit the pre-development docs in atomic commits
-- [ ] **(me)** Push `docs/v3-plan` (about 65 MB of screens, so the push takes a while)
-- [ ] **(me)** Open the pre-development PR to `main`, merge it, and confirm the production deploy is unaffected (docs only)
-- [ ] **(me)** Create `develop` from `main` and protect it with a ruleset (no force pushes, no deletion)
+- [x] Commit the pre-development docs in atomic commits
+- [x] **(me)** Push `docs/v3-plan` (about 65 MB of screens, so the push takes a while)
+- [x] **(me)** Open the pre-development PR to `main`, merge it, and confirm the production deploy is unaffected (docs only) (PR #29)
+- [x] **(me)** Create `develop` from `main` and protect it with a ruleset (no force pushes, no deletion) (rulesets `protect-develop` and `protect-main`: pull request, no deletion, no force push)
 - **Done when:** `develop` exists and holds the v3 docs and designs.
+
+## How v3 pull requests are stacked (decided 30 Nov)
+
+The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is confirmed when its plan is approved): 4.0, 4.0b and 4.5 are small, dependent chore work, so they are **one stack of three** (4.5 moved up to follow 4.0b). 4.1 database, 4.2 accounts and 4.4 change key are **solo** (schema and migrations, sign-in and keys, your live checks). 4.3 settings depends on 4.2, so it starts after 4.2 merges. Phases 5 to 9 are classified when they are planned; the chain 6.1, 6.2, 6.3 is solo throughout, because each needs your live refresh before the next starts.
 
 ## Phase 4 — Foundation: store, accounts, settings
 
 ### 4.0 CI and repo hygiene · `chore/ci`
-- [ ] `.github/workflows/ci.yml` on pull requests to `develop` and `main`: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm test`, `pnpm build` with throwaway gate values (fixture data); `permissions: contents: read`; pinned action versions; no secrets, no GitHub token, no database URL
-- [ ] A separate dependency audit job (`pnpm audit --prod`); decide at review whether it blocks the merge
-- [ ] `.github/dependabot.yml`: weekly security updates for the npm packages
-- [ ] Restore `.coderabbit.yaml` with `develop` as a base branch
-- [ ] **(me)** Make the CI check required on `develop` and `main`
-- [ ] ARCHITECTURE (testing): describe the checks
+- [x] Check the facts the workflow needs first: the minimum build variables, that corepack can fetch `pnpm@12.14.0` on Node 24, the current first-party action releases and their commit SHAs, and whether Dependabot security updates follow `target-branch: develop`
+- [x] `package.json`: a `typecheck` script (`next typegen && tsc --noEmit`; a plain `tsc --noEmit` fails on a clean tree because Next generates the global `LayoutProps` type)
+- [x] `.github/workflows/ci.yml` on every pull request, whatever its base branch (so stacked pull requests show their checks): a `checks` job with `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` with throwaway gate values (fixture data); only GitHub's own actions, pnpm through corepack; `permissions: contents: read`; every action pinned to a full commit SHA; `persist-credentials: false`; a timeout and a concurrency group; no secrets, no GitHub token, no database URL
+- [x] A separate `audit` job (`pnpm audit --prod`): on every pull request and weekly on a schedule (the weekly run starts once the workflow is on `main`, because GitHub runs scheduled workflows only from the default branch); shown on the pull request, not a required check (decided 30 Nov)
+- [x] `.github/dependabot.yml`: weekly; the GitHub Actions pins only, pull requests into `develop`. No npm entry: security updates do not follow `target-branch` and, per GitHub's documentation, the dependency graph does not read the pnpm 12 lockfile (two YAML documents); a comment in the file says so (decided 30 Nov)
+- [x] Restore `.coderabbit.yaml` with `develop` and the feature-branch patterns (`^feat/.*`, `^fix/.*`, `^chore/.*`, `^docs/.*`, anchored because CodeRabbit matches without anchoring) as base branches, so stacked pull requests are reviewed (validated with the CodeRabbit CLI)
+- [ ] **(me)** After the first CI run on the pull request, make `checks` required on the `develop` and `main` rulesets, with "Require branches to be up to date before merging" turned on (a retargeted stacked pull request would otherwise keep a green result from its old base) and the check's source set to GitHub Actions
+- [ ] **(me)** Proof: a throwaway branch with a failing test shows the merge blocked (you open and delete it; it is part of the done criterion below)
+- [x] ARCHITECTURE (testing, section 13): describe the checks and what they do not do
 - **Done when:** a PR to `develop` shows the checks, and a deliberately failing test blocks the merge.
+
+### 4.0b Supply-chain and code-security hardening · `chore/security-hardening`
+- [ ] `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days), `trustPolicy: no-downgrade`, `blockExoticSubdeps: true`; keep `allowBuilds` to `unrs-resolver` only; add an integrity hash to `packageManager` (`corepack use pnpm@12.14.0`, redone on every pnpm upgrade); check each setting against pnpm 12.14.0 and that the lockfile still installs
+- [ ] `pnpm audit signatures` in a job that installs the packages (in `checks` or a new job; the `audit` job installs nothing, so decide when this is built)
+- [ ] A dependency review job (`actions/dependency-review-action`, pinned): fails on a high or critical vulnerability added by the pull request; it relies on GitHub's dependency graph, which may not read this pnpm 12 lockfile (two YAML documents), so first check that it sees a throwaway pull request that adds a known-vulnerable package, and drop the job if it does not
+- [ ] A zizmor job on `.github/workflows/` (pinned action, analysis only)
+- [ ] ARCHITECTURE (testing): describe the new checks; CHANGELOG line under Security if the install rules change what the owner sees (probably none)
+- [ ] **(me)** Turn on Dependabot alerts and Dependabot security updates in the repository settings (they may report nothing for npm; the weekly audit is the npm signal)
+- [ ] **(me)** Enable CodeQL default setup (JavaScript and TypeScript) and check that it runs on a pull request into `develop`; if it does not, add a workflow file
+- [ ] **(me)** Settings: require actions pinned to a full commit SHA and allow only GitHub-owned actions plus the zizmor action; keep approval for workflows from first-time contributors; enable secret scanning non-provider patterns
+- [ ] **(me)** Read every change to `.github/`, `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` before merging (a pull request can edit the workflow that checks it); optional: a `CODEOWNERS` file for those paths
+- [ ] **(me)** Install the Socket GitHub app on the repository (free for open source; check its terms on the install page)
+- [ ] **(me)** Decide which of the new jobs become required checks
+- **Done when:** the settings are on and verified, installing a dependency younger than 7 days is refused, and the pull request shows the new checks.
 
 ### 4.1 Database and migrations · `feat/database`
 - [ ] **(me)** Create the Neon account and project with branches `production` (real data) and `dev` (fake data only, set as the project's default branch); put the `dev` pooled and direct connection strings in `.env.local` (Claude gives the exact steps when this subphase starts)
@@ -230,6 +251,7 @@ Done on `docs/v3-plan` and merged to `main` in one PR. Nothing in Phase 4 onward
 - [ ] Attempt limits: failures stored per address (keyed hash) and account, the delay grows, never a hard lockout; an unknown username gets the same message and timing (dummy scrypt)
 - [ ] Fails closed when the database is unreachable
 - [ ] Tests: wrong key, unknown-user timing, disabled account, expired and tampered cookie, an old v1 cookie refused, a version bump rejects old cookies
+- [ ] An automated gate smoke test in CI, replacing the manual checks in ARCHITECTURE section 13: build, start, then `curl` with no cookie, a forged, an expired and an other-secret cookie must get a redirect or 401 and no data
 - [ ] ARCHITECTURE section 14 rewritten for the new gate; CHANGELOG line (everyone signs in once after the release)
 - [ ] **(me)** Check the login on `dev` with your existing key
 - **Done when:** a login with the existing key works and creates the owner row, and bumping the session version rejects old cookies.
@@ -252,6 +274,13 @@ Done on `docs/v3-plan` and merged to `main` in one PR. Nothing in Phase 4 onward
 - [ ] Tests, including that the old key stops working after a change
 - [ ] **(me)** After your first successful database login on the deployed site, remove `AUTH_KEY_HASH` from Vercel
 - **Done when:** the old key stops working after a change and other devices are signed out.
+
+### 4.5 Strict lint and coverage · `chore/lint-strict`
+- [ ] **(me)** Approve the dev dependencies: `@vitest/coverage-v8`, and `knip` if you want it
+- [ ] Type-aware ESLint rules (`no-floating-promises`, `no-misused-promises` and similar); fix what they find
+- [ ] A coverage report in CI, with no threshold; ARCHITECTURE (testing) updated
+- [ ] Optional: `knip` for unused code and dependencies
+- **Done when:** the new lint rules pass in CI and the coverage report appears on a pull request. No Prettier (decided 30 Nov).
 
 ## Phase 5 — Demo mode
 

@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  # Every pull request, whatever its base branch, so a stacked pull request
+  # (based on another feature branch) also shows its checks.
+  pull_request:
+  schedule:
+    # Weekly audit, Monday 05:17 UTC (off the top of the hour, when runners are busy).
+    # GitHub runs scheduled workflows only from the default branch (`main`), so the weekly
+    # run starts once this file is on `main`.
+    - cron: "17 5 * * 1"
+
+# Read-only token for every job. Nothing here needs to write to the repository.
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # Pull requests only: a scheduled run has no pull request to check.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to a full commit SHA, so a moved tag cannot change what runs.
+      # The version in the trailing comment is what Dependabot updates.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Later steps do not push, so the token is not left in the checkout.
+          persist-credentials: false
+      # No `cache` input: the install is fast, and a restored cache is one more thing to trust.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # The pnpm version comes from `packageManager` in package.json.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          # Fake values, only so the built app starts in the same state as a real run.
+          # They unlock nothing. GITHUB_DATA stays unset, so the app uses fixture data.
+          # Never copy them into any environment.
+          AUTH_KEY_HASH: "0000000000000000000000000000000000000000000000000000000000000000"
+          AUTH_COOKIE_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
+          GITHUB_USERNAME: ci-user
+
+  audit:
+    # Runs on pull requests and on the weekly schedule, so a new advisory shows up
+    # even when no pull request is open.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: corepack enable
+      # The audit reads pnpm-lock.yaml only, so nothing is installed in this job.
+      # Fails on any advisory of low severity or higher (pnpm's default level).
+      - run: pnpm audit --prod
