@@ -220,16 +220,17 @@ The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is
 - **Done when:** a PR to `develop` shows the checks, and a deliberately failing test blocks the merge.
 
 ### 4.0b Supply-chain and code-security hardening · `chore/security-hardening`
-- [ ] `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days), `trustPolicy: no-downgrade`, `blockExoticSubdeps: true`; keep `allowBuilds` to `unrs-resolver` only; add an integrity hash to `packageManager` (`corepack use pnpm@12.14.0`, redone on every pnpm upgrade); check each setting against pnpm 12.14.0 and that the lockfile still installs
-- [ ] `pnpm audit signatures` in a job that installs the packages (in `checks` or a new job; the `audit` job installs nothing, so decide when this is built)
-- [ ] A dependency review job (`actions/dependency-review-action`, pinned): fails on a high or critical vulnerability added by the pull request; it relies on GitHub's dependency graph, which may not read this pnpm 12 lockfile (two YAML documents), so first check that it sees a throwaway pull request that adds a known-vulnerable package, and drop the job if it does not
-- [ ] A zizmor job on `.github/workflows/` (pinned action, analysis only)
-- [ ] ARCHITECTURE (testing): describe the new checks; CHANGELOG line under Security if the install rules change what the owner sees (probably none)
+- [x] `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days), `trustPolicy: no-downgrade`, `blockExoticSubdeps: true`; keep `allowBuilds` to `unrs-resolver` only; add an integrity hash to `packageManager` (`corepack use pnpm@12.14.0`, redone on every pnpm upgrade); check each setting against pnpm 12.14.0 and that the lockfile still installs
+- [x] `pnpm audit signatures` in the separate `signatures` job, which installs the packages (a registry timeout cannot break the required `checks`; not a required check)
+- [x] ~~A dependency review job~~ Not added: GitHub's dependency graph returns nothing for this repository and does not read this pnpm 12 lockfile (two YAML documents), so the job would fail or pass without checking anything; the `audit` job reads the lockfile directly
+- [x] A zizmor job on `.github/` (the workflow files and the Dependabot config; pinned action, analysis only)
+- [x] ARCHITECTURE (testing): describe the new checks; CHANGELOG line under Security if the install rules change what the owner sees (none needed: nothing the app user sees changes)
 - [ ] **(me)** Turn on Dependabot alerts and Dependabot security updates in the repository settings (they may report nothing for npm; the weekly audit is the npm signal)
 - [ ] **(me)** Enable CodeQL default setup (JavaScript and TypeScript) and check that it runs on a pull request into `develop`; if it does not, add a workflow file
 - [ ] **(me)** Settings: require actions pinned to a full commit SHA and allow only GitHub-owned actions plus the zizmor action; keep approval for workflows from first-time contributors; enable secret scanning non-provider patterns
-- [ ] **(me)** Read every change to `.github/`, `package.json`, `pnpm-lock.yaml` and `pnpm-workspace.yaml` before merging (a pull request can edit the workflow that checks it); optional: a `CODEOWNERS` file for those paths
-- [ ] **(me)** Install the Socket GitHub app on the repository (free for open source; check its terms on the install page)
+- [ ] **(me)** Read every change to `.github/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and any `.npmrc` or `.pnpmfile.*` before merging (a pull request can edit the workflow and the install rules that check it); for a Dependabot bump of an action, check that the tag points to the new SHA, and for zizmor also read the upstream diff of its `action.sh`, `action.yml` and lock file; optional: a `CODEOWNERS` file for those paths
+- [x] **(me)** Install the Socket GitHub app on the repository (free for open source; check its terms on the install page)
+- [ ] **(me)** On the first pull request that changes a dependency, check that Socket reports on it: its documentation lists pnpm 5 to 11 and not pnpm 12 (docs.socket.dev, updated 20 Nov), so it may not read this lockfile; if it stays silent, do not rely on it
 - [ ] **(me)** Decide which of the new jobs become required checks
 - **Done when:** the settings are on and verified, installing a dependency younger than 7 days is refused, and the pull request shows the new checks.
 
