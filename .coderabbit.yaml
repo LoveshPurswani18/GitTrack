@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_review:
+    # Pull requests into `main` are reviewed by default. `develop` is added here, and so are
+    # feature branches, because a stacked pull request is based on a feature branch and is
+    # reviewed too. Entries are regular expressions matched without anchoring, so each one
+    # starts with `^` to match the branch name from its start.
+    base_branches:
+      - "^develop$"
+      - "^feat/.*"
+      - "^fix/.*"
+      - "^chore/.*"
+      - "^docs/.*"

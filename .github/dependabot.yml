@@ -1,0 +1,13 @@
+# Only the GitHub Actions pins are updated here. There is deliberately no npm entry:
+# - Dependabot security updates do not follow `target-branch`, so they would not target `develop`.
+# - GitHub's documentation says the dependency graph does not read a pnpm 12 lockfile
+#   written as two YAML documents, as this one is (docs.github.com, read 2026-11-30).
+# The weekly `audit` job in .github/workflows/ci.yml covers npm advisories instead.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
