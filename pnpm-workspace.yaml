@@ -1,2 +1,30 @@
 allowBuilds:
   unrs-resolver: true
+
+# Supply-chain rules for installs. They apply to every `pnpm install`, locally and in CI.
+
+# A version must have been on the registry for 7 days (10080 minutes) before it can be
+# installed. Most poisoned releases are caught and pulled within days, so this keeps a freshly
+# published malicious version out. To let an urgent security patch through, add its exact
+# `name@version` to `minimumReleaseAgeExclude`, and remove the entry once the version is a week old.
+minimumReleaseAge: 10080
+
+# Refuse a package version whose trust level dropped compared with an earlier release, for example
+# one published without the provenance its previous versions had. That is a typical sign of a
+# stolen publishing token.
+trustPolicy: no-downgrade
+
+# The two versions below are excluded from the trust policy because it rejects them: they were
+# published without provenance that other releases of the same packages carry (the exact
+# comparison is pnpm's). `eslint-import-resolver-typescript@3.10.1` is lint tooling that
+# `eslint-config-next` pulls in. `semver@6.3.1` comes from `@babel/core`, which `next`'s
+# `styled-jsx` uses, so it is in the production dependency graph; it is likely only used at build
+# time. Name each exact version, never a package as a whole, and revisit the list whenever
+# `eslint-config-next`, `@babel/core` or `next` changes versions.
+trustPolicyExclude:
+  - eslint-import-resolver-typescript@3.10.1
+  - semver@6.3.1
+
+# Refuse sub-dependencies that come from a git repository or a tarball URL instead of the registry,
+# because the registry rules above cannot vouch for them.
+blockExoticSubdeps: true
