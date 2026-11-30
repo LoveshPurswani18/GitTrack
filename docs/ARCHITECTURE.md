@@ -5,6 +5,8 @@ Read this before any task that touches data, metrics or folder layout. The PRD
 says what to build, DESIGN.md says how it looks, and this file says how it fits
 together.
 
+**v3 (planned):** the store, accounts and roles, the demo role, the snapshot, the PWA and the new views are described in `docs/PLANS.md`. This file describes what is built; each v3 subphase updates the sections it changes.
+
 ## 1. The shape in one picture
 
 ```
@@ -435,7 +437,7 @@ and saves it to `localStorage` (DESIGN.md §9). A tiny inline script in
 - `pnpm test` runs Vitest on `lib/metrics` and `lib/github` (normalize, the client with a fake `fetch`, errors, live fetch and the dashboard states).
 - `pnpm lint` and `pnpm build` must pass before any commit proposal.
 - UI: Playwright MCP screenshots at 1280×800 and 390×844, light and dark,
-  compared against `docs/design/screens/` (DESIGN.md §12). Always use fixtures. The gate applies:
+  compared against `docs/design/screens/v2/` or `v3/` (DESIGN.md §12). Always use fixtures. The gate applies:
   run your own server on another port with throwaway `AUTH_KEY_HASH`, `AUTH_COOKIE_SECRET` and
   `GITHUB_USERNAME` passed inline (never the real ones, never the user's dev server), unlock,
   then screenshot.
