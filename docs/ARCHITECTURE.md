@@ -438,7 +438,7 @@ and saves it to `localStorage` (DESIGN.md §9). A tiny inline script in
 - `pnpm lint` and `pnpm build` must pass before any commit proposal.
 - `pnpm typecheck` runs `next typegen && tsc --noEmit`. The `typegen` step comes first because Next
   generates the global `LayoutProps` type, so a plain `tsc --noEmit` fails on a clean tree.
-- CI (`.github/workflows/ci.yml`) has two jobs. `checks` runs on every pull request, whatever its
+- CI (`.github/workflows/ci.yml`) has five jobs. `checks` runs on every pull request, whatever its
   base branch (so a stacked pull request shows its checks too): `pnpm install --frozen-lockfile`,
   `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, on Node 24 with pnpm from
   `packageManager` through corepack. `audit` runs `pnpm audit --prod` on
@@ -447,14 +447,62 @@ and saves it to `localStorage` (DESIGN.md §9). A tiny inline script in
   scheduled workflows only from the default branch, so the weekly run starts once this workflow is
   on `main`, and it audits `main`. `checks` is meant to be a required check in the repository
   rulesets, set by me after its first run.
+- Two more CI jobs run on the same pull requests and the same Monday schedule as `audit`, and
+  neither is a required check. `signatures` installs the packages with `pnpm install
+  --frozen-lockfile` and runs `pnpm audit signatures`, which verifies the registry signature of
+  every installed package. It is a separate job because it makes many registry requests, and a
+  registry timeout must not break the required `checks`. `signatures` detects tampering between the
+  registry and the runner; it does not stop an install. `zizmor` lints the workflow files and the
+  Dependabot config with the zizmor action (a third-party action, pinned to a full commit SHA) and
+  prints its findings in the job log; it fails on any finding. It needs no more than the read-only
+  token (which it also uses for its online checks for known-vulnerable and impostor action
+  commits), because it does not upload results to GitHub's code scanning.
+- Install rules in `pnpm-workspace.yaml` apply to every `pnpm install`, locally and in CI, and
+  each one protects against a different way a package can be poisoned:
+  - `minimumReleaseAge: 10080` waits 7 days after a version is published before it can be
+    installed, which gives the registry and the community time to catch and pull a malicious
+    release. It also stops a lockfile that holds a younger version from installing.
+  - `trustPolicy: no-downgrade` stops an install when a version has less proof of origin than an
+    earlier release of the same package (for example no provenance), a typical sign of a stolen
+    publishing token. `trustPolicyExclude` names the only two versions allowed past it:
+    `eslint-import-resolver-typescript@3.10.1`, a lint-tooling package that `eslint-config-next`
+    pulls in, and `semver@6.3.1`, which `@babel/core` pulls in (`next`'s `styled-jsx` uses it, so it
+    is in the production dependency graph, though it is likely only used at build time). Both were
+    published without provenance that other releases of the same packages carry. Revisit both
+    entries whenever `eslint-config-next`, `@babel/core` or `next` changes versions, and keep each
+    entry an exact `name@version`.
+  - `blockExoticSubdeps: true` refuses sub-dependencies that come from a git repository or a
+    tarball URL instead of the registry.
+  - `allowBuilds` still lists only `unrs-resolver`, the one package allowed to run an install
+    script.
+- To let an urgent security patch through the 7-day wait, add its exact `name@version` to
+  `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, and remove the entry once the version is a
+  week old.
+- `packageManager` in `package.json` carries an integrity hash (`pnpm@12.14.0+sha512...`), so
+  corepack refuses to install a downloaded pnpm that does not match it (a copy already in its cache is not checked again). `corepack use pnpm@<version>` writes the
+  line, and it must be redone on every pnpm upgrade.
+- `dependency-review` runs on pull requests only, because it compares the base and the head of a
+  pull request, and fails a pull request that adds a dependency with a known vulnerability of
+  moderate severity or higher in any dependency scope (runtime, development or unknown: the action checks only
+  runtime by default, and build tooling is in scope here). It does not check licences. It is
+  GitHub's own action, pinned to a full commit SHA, and not a required check.
+  It relies on GitHub's dependency graph, which reads `pnpm-lock.yaml` (checked on 30 Nov: the graph
+  lists the lockfile's npm packages, Dependabot raised an alert from it, and the compare API returns
+  the lockfile changes of the Next.js upgrade together with its known vulnerabilities).
 - CI uses fixture data, fake gate values (`AUTH_KEY_HASH`, `AUTH_COOKIE_SECRET`, `GITHUB_USERNAME`)
-  set in the workflow, and no secrets: no `secrets.*`, no token passed to a step, no database URL,
+  set in the workflow, and no secrets: no `secrets.*`, no token of ours passed to a step (the read-only workflow token is the only credential, used by checkout and by zizmor's online checks), no database URL,
   no live GitHub data, and no deploy. The token is read-only, and every action is pinned to a
   full commit SHA.
 - Dependabot (`.github/dependabot.yml`) updates only those action pins, weekly, into `develop`. It
-  has no npm entry: its security updates do not follow `target-branch`, and GitHub's documentation
-  says the dependency graph does not read a pnpm 12 lockfile written as two YAML documents, so the
-  `audit` job covers npm.
+  has no npm entry: routine npm version updates are not wanted (Next.js is pinned on purpose). Its
+  `cooldown` of 7 days means a new action version is proposed only after it has been out for a
+  week; GitHub's documentation says cooldown applies to version updates, not to security updates.
+  Dependabot security updates are a repository setting and are on: they can open pull requests for
+  npm and for Actions, they do not follow `target-branch` and skip the cooldown, so such a pull
+  request targets `main` (the default branch). Retarget it to `develop`, or close it and make the
+  fix on `develop`, and read its lockfile change like any other. npm advisories come from
+  Dependabot alerts, which read `pnpm-lock.yaml` through GitHub's dependency graph, and from the
+  weekly `audit` job.
 - UI: Playwright MCP screenshots at 1280×800 and 390×844, light and dark,
   compared against `docs/design/screens/v2/` or `v3/` (DESIGN.md §12). Always use fixtures. The gate applies:
   run your own server on another port with throwaway `AUTH_KEY_HASH`, `AUTH_COOKIE_SECRET` and
