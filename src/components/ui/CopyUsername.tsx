@@ -53,7 +53,7 @@ export function CopyUsername({ login }: { login: string }) {
     <span className="inline-flex">
       <button
         type="button"
-        onClick={copy}
+        onClick={() => void copy()}
         aria-label={`Copy username ${login}`}
         // The extra padding makes a 44px tap target on mobile without moving anything.
         className="inline-flex items-center gap-1.5 rounded-sm font-mono text-body text-text-muted hover:text-text-primary -my-3 py-3 sm:my-0 sm:py-0"

@@ -70,7 +70,7 @@ export function TimezoneSelect({
 
   // Focus leaving the component (Tab out, window switch) closes the popover without stealing focus.
   function onRootBlur(e: React.FocusEvent) {
-    if (open && !root.current?.contains(e.relatedTarget as Node | null)) close(false);
+    if (open && !root.current?.contains(e.relatedTarget)) close(false);
   }
 
   function onKeyDown(e: React.KeyboardEvent) {

@@ -418,7 +418,7 @@ describe("branch scan for repos with many branches", () => {
       if (request.url.endsWith("/graphql")) {
         const { query, variables } = JSON.parse(request.body!) as GraphQLCall;
         if (query.includes("query BranchList")) {
-          const data = branchListData(variables) as Record<string, unknown>;
+          const data = branchListData(variables);
           for (let i = 0; `o${i}` in variables; i++) {
             if (`${variables[`o${i}`]}/${variables[`n${i}`]}` !== "Work-Org/work-repo-a") continue;
             const { nodes, next } = listPage((variables.after as string | null) ?? null);

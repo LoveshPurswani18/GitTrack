@@ -434,19 +434,50 @@ and saves it to `localStorage` (DESIGN.md §9). A tiny inline script in
 
 ## 13. Testing and verification
 
-- `pnpm test` runs Vitest on `lib/metrics` and `lib/github` (normalize, the client with a fake `fetch`, errors, live fetch and the dashboard states).
+- `pnpm test` runs Vitest on `lib/metrics`, `lib/github` and `lib/auth` (normalize, the client with a fake `fetch`, errors, live fetch and the dashboard states).
 - `pnpm lint` and `pnpm build` must pass before any commit proposal.
 - `pnpm typecheck` runs `next typegen && tsc --noEmit`. The `typegen` step comes first because Next
   generates the global `LayoutProps` type, so a plain `tsc --noEmit` fails on a clean tree.
+- `pnpm lint` also runs four type-aware rules from typescript-eslint, in one block of
+  `eslint.config.mjs` for `src/**/*.ts` and `src/**/*.tsx` that turns on `projectService` so the
+  rules can read the TypeScript types (lint takes about 3 s instead of 2 s). They come from the
+  plugin that `eslint-config-next/typescript` already registers, so no import is needed. All four
+  are errors:
+  - `no-floating-promises` fails a promise that is neither awaited nor handled (nor marked with
+    `void`), because its rejection would vanish unseen. `void` only marks the drop as deliberate;
+    it does not handle a rejection.
+  - `no-misused-promises` fails an async function passed where a plain callback is expected, such
+    as `onClick={asyncFn}`, because a rejection there goes unhandled. Wrap it as `onClick={() =>
+    void asyncFn()}` only when `asyncFn` catches its own errors (as `LockButton` and
+    `CopyUsername` do); otherwise add a `.catch`.
+  - `await-thenable` fails an `await` on a value that is not a promise.
+  - `no-unnecessary-type-assertion` fails a cast that does not change the type, because a needless
+    `as` can hide a real type error later.
+
+  `require-await` is deliberately off: it fails async functions with no `await`. On this code base
+  it found 15, 14 of them in tests (async stand-ins for `fetch` and similar) and one in
+  `dashboard.ts`, where `async` makes a synchronous throw into a rejection. Those are intended,
+  so the rule would add noise and no safety.
+- `pnpm test:coverage` runs the same tests with Vitest's v8 coverage and prints a table for
+  `src/lib` (`text`) and writes `coverage/coverage-summary.json` (`json-summary`; the `/coverage`
+  folder is git-ignored). There is no threshold: it is a report, and nothing fails on a low number.
+  Only `src/lib/**/*.ts` is counted. The pages, layouts and UI components, and `src/proxy.ts` (the
+  access gate's first layer), have no unit tests and are deliberately left out, so the figure is not the whole app:
+  about 92% of statements in `src/lib` (30 Nov), against about 56% when all of `src` is counted.
+  The tool is the dev dependency `@vitest/coverage-v8`. It requires exactly the same version of
+  `vitest` as a peer, so both are pinned to exact versions (no `^`) and are upgraded together.
 - CI (`.github/workflows/ci.yml`) has five jobs. `checks` runs on every pull request, whatever its
   base branch (so a stacked pull request shows its checks too): `pnpm install --frozen-lockfile`,
-  `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, on Node 24 with pnpm from
-  `packageManager` through corepack. `audit` runs `pnpm audit --prod` on
+  `pnpm lint`, `pnpm typecheck`, `pnpm test:coverage`, `pnpm build`, on Node 24 with pnpm from
+  `packageManager` through corepack. After the tests, a step writes the coverage numbers for
+  `src/lib` (statements, branches, functions, lines) as a table in the job summary. That step is
+  `continue-on-error`, so the summary step itself can never fail `checks` (a crash in the coverage
+  run before it can, and is visible), and it adds no permission and no action. `audit` runs `pnpm audit --prod` on
   the same pull requests and again every Monday, so a new advisory shows up without a pull request;
   it fails on any advisory of low severity or higher and is not a required check. GitHub runs
   scheduled workflows only from the default branch, so the weekly run starts once this workflow is
-  on `main`, and it audits `main`. `checks` is meant to be a required check in the repository
-  rulesets, set by me after its first run.
+  on `main`, and it audits `main`. `checks` is a required check on the `develop` ruleset, and the
+  branch must be up to date before merging; the `main` ruleset gets the same after the first release.
 - Two more CI jobs run on the same pull requests and the same Monday schedule as `audit`, and
   neither is a required check. `signatures` installs the packages with `pnpm install
   --frozen-lockfile` and runs `pnpm audit signatures`, which verifies the registry signature of
