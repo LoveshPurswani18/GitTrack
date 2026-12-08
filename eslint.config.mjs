@@ -52,6 +52,23 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Promise mistakes and needless casts, found with type information. The plugin and parser
+  // come from eslint-config-next/typescript.
+  {
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/await-thenable": "error",
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+    },
+  },
 ]);
 
 export default eslintConfig;

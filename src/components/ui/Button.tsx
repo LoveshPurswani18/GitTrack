@@ -83,7 +83,7 @@ export function Button(props: Props) {
 
   if (typeof rest.href === "string") {
     return (
-      <a className={classes} {...(rest as React.ComponentProps<"a">)}>
+      <a className={classes} {...rest}>
         {content}
       </a>
     );

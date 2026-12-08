@@ -22,7 +22,6 @@ import {
   type RawBranchHistory,
   type RawContributionsCollection,
   type RawPullRequest,
-  type RawPullRequestRestCommit,
   type RawRestCommit,
   type RawUser,
 } from "./normalize";
@@ -264,7 +263,7 @@ describe("pull request commits", () => {
 
   it("reads my commits from the REST list by author login", () => {
     const commits = normalizePullRequestRestCommits(
-      prCommitsRestRaw as unknown as RawPullRequestRestCommit[],
+      prCommitsRestRaw,
       "Work-Org/work-repo-c",
       "demo-user",
       WINDOW,

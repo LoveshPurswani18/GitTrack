@@ -113,7 +113,7 @@ describe("errors", () => {
   it("maps a rejected fetch to network", async () => {
     const client = createGitHubClient({
       token: TOKEN,
-      fetchImpl: (() => Promise.reject(new TypeError("fetch failed"))) as unknown as typeof fetch,
+      fetchImpl: () => Promise.reject(new TypeError("fetch failed")),
     });
     await expect(client.rest("/user")).rejects.toMatchObject({ kind: "network" });
   });
@@ -214,9 +214,9 @@ describe("failure logging", () => {
     const lines: string[] = [];
     const client = createGitHubClient({
       token: TOKEN,
-      fetchImpl: (async () => {
+      fetchImpl: async () => {
         throw new TypeError("fetch failed", { cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }) });
-      }) as typeof fetch,
+      },
       log: (line) => lines.push(line),
       retryDelayMs: 0,
     });
