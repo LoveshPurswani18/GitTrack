@@ -41,7 +41,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test:coverage
+      - name: Coverage in the job summary
+        # Only a report: it has no threshold and must never fail the required `checks` job.
+        continue-on-error: true
+        run: |
+          {
+            echo '### Test coverage (src/lib, no threshold)'
+            echo
+            echo '| | Covered | Total | % |'
+            echo '|---|---:|---:|---:|'
+            jq -r '.total | to_entries[] | select(.key | IN("statements","branches","functions","lines")) | "| \(.key) | \(.value.covered) | \(.value.total) | \(.value.pct)% |"' coverage/coverage-summary.json
+          } >> "$GITHUB_STEP_SUMMARY"
       - run: pnpm build
         env:
           # Fake values, only so the built app starts in the same state as a real run.
