@@ -41,8 +41,9 @@ It is a single-user app with no database. The server fetches the data from GitHu
 
 Built by Lovesh Purswani ([@LoveshPurswani18](https://github.com/LoveshPurswani18)).
 
-Day-to-day commands: `pnpm dev`, `pnpm test`, `pnpm lint` and `pnpm build`. Development runs on
-built-in sample data, so no GitHub account is needed to work on the interface.
+Day-to-day commands: `pnpm dev`, `pnpm test`, `pnpm lint` and `pnpm build`. CI also runs
+`pnpm typecheck`, and runs the tests as `pnpm test:coverage` to report coverage of `src/lib`.
+Development runs on built-in sample data, so no GitHub account is needed to work on the interface.
 
 The metric logic is pure and unit-tested, including the timezone edge cases. Anything that touches
 GitHub or the access gate lives on the server only.

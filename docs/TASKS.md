@@ -203,7 +203,7 @@ Done on `docs/v3-plan` and merged to `main` in one PR. Nothing in Phase 4 onward
 
 ## How v3 pull requests are stacked (decided 30 Nov)
 
-The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is confirmed when its plan is approved): 4.0, 4.0b and 4.5 are small, dependent chore work, so they are **one stack of three** (4.5 moved up to follow 4.0b). 4.1 database, 4.2 accounts and 4.4 change key are **solo** (schema and migrations, sign-in and keys, your live checks). 4.3 settings depends on 4.2, so it starts after 4.2 merges. Phases 5 to 9 are classified when they are planned; the chain 6.1, 6.2, 6.3 is solo throughout, because each needs your live refresh before the next starts.
+The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is confirmed when its plan is approved): 4.0, 4.0b and 4.5 are small, dependent chore work, so they are **one stack of three** (4.5 moved up to follow 4.0b). 4.0 merged on 30 Nov and 4.0b on 2 Dec, both with merge commits; 4.5 is the last PR of the stack and targets `develop`. 4.1 database, 4.2 accounts and 4.4 change key are **solo** (schema and migrations, sign-in and keys, your live checks). 4.3 settings depends on 4.2, so it starts after 4.2 merges. Phases 5 to 9 are classified when they are planned; the chain 6.1, 6.2, 6.3 is solo throughout, because each needs your live refresh before the next starts.
 
 ## Phase 4 — Foundation: store, accounts, settings
 
@@ -214,8 +214,9 @@ The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is
 - [x] A separate `audit` job (`pnpm audit --prod`): on every pull request and weekly on a schedule (the weekly run starts once the workflow is on `main`, because GitHub runs scheduled workflows only from the default branch); shown on the pull request, not a required check (decided 30 Nov)
 - [x] `.github/dependabot.yml`: weekly; the GitHub Actions pins only, pull requests into `develop`. No npm entry: routine npm bumps are not wanted; Dependabot security updates are on and ignore `target-branch` and the cooldown, so their pull requests target `main` (retarget to `develop`, or close and fix on `develop`); npm advisories come from Dependabot alerts and the weekly `audit` job; a comment in the file says so (decided 30 Nov)
 - [x] Restore `.coderabbit.yaml` with `develop` and the feature-branch patterns (`^feat/.*`, `^fix/.*`, `^chore/.*`, `^docs/.*`, anchored because CodeRabbit matches without anchoring) as base branches, so stacked pull requests are reviewed (validated with the CodeRabbit CLI)
-- [ ] **(me)** After the first CI run on the pull request, make `checks` required on the `develop` and `main` rulesets, with "Require branches to be up to date before merging" turned on (a retargeted stacked pull request would otherwise keep a green result from its old base) and the check's source set to GitHub Actions
-- [ ] **(me)** Proof: a throwaway branch with a failing test shows the merge blocked (you open and delete it; it is part of the done criterion below)
+- [x] **(me)** After the first CI run on the pull request, make `checks` required on the `develop` ruleset, with "Require branches to be up to date before merging" turned on (a retargeted stacked pull request would otherwise keep a green result from its old base) and the check's source set to GitHub Actions (done 30 Nov)
+- [ ] **(me)** After the first release (v3.0.0), make `checks` required on the `main` ruleset with the same two settings
+- [x] **(me)** Proof: a throwaway branch with a failing test shows the merge blocked (you open and delete it; it is part of the done criterion below) (done 30 Nov: PR #31 showed the merge blocked and was closed unmerged)
 - [x] ARCHITECTURE (testing, section 13): describe the checks and what they do not do
 - **Done when:** a PR to `develop` shows the checks, and a deliberately failing test blocks the merge.
 
@@ -225,9 +226,9 @@ The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is
 - [x] A dependency review job (`actions/dependency-review-action`, pinned): on pull requests, fails on a vulnerability of moderate severity or higher added by the pull request in any scope: runtime, development or unknown (licences not checked); GitHub's dependency graph reads this lockfile (checked 30 Nov)
 - [x] A zizmor job on `.github/` (the workflow files and the Dependabot config; pinned action, analysis only)
 - [x] ARCHITECTURE (testing): describe the new checks; CHANGELOG line under Security if the install rules change what the owner sees (none needed: nothing the app user sees changes)
-- [ ] **(me)** Turn on Dependabot alerts and Dependabot security updates in the repository settings (done 30 Nov: alerts read `pnpm-lock.yaml`; alert 1, `minimatch`, appeared the same day)
-- [ ] **(me)** Enable CodeQL default setup (JavaScript and TypeScript) and check that it runs on a pull request into `develop`; if it does not, add a workflow file
-- [ ] **(me)** Settings: require actions pinned to a full commit SHA and allow only GitHub-owned actions plus the zizmor action; keep approval for workflows from first-time contributors; enable secret scanning non-provider patterns
+- [x] **(me)** Turn on Dependabot alerts and Dependabot security updates in the repository settings (done 30 Nov: alerts read `pnpm-lock.yaml`; alert 1, `minimatch`, appeared the same day)
+- [ ] **(me)** Enable CodeQL default setup (JavaScript and TypeScript) and check that it runs on a pull request into `develop`; if it does not, add a workflow file (default setup configured 30 Nov; checked 8 Dec: its only analysis is of `main`, and PR #32 into `develop` got no CodeQL check, so the workflow file is still needed)
+- [ ] **(me)** Settings: require actions pinned to a full commit SHA and allow only GitHub-owned actions plus the zizmor action; keep approval for workflows from first-time contributors; enable secret scanning non-provider patterns (all done 30 Nov except non-provider patterns, still disabled on 8 Dec)
 - [ ] **(me)** Read every change to `.github/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` and any `.npmrc` or `.pnpmfile.*` before merging (a pull request can edit the workflow and the install rules that check it); for a Dependabot bump of an action, check that the tag points to the new SHA, and for zizmor also read the upstream diff of its `action.sh`, `action.yml` and lock file; retarget any Dependabot security pull request from `main` to `develop`, or close it and fix on `develop`; optional: a `CODEOWNERS` file for those paths
 - [x] **(me)** Install the Socket GitHub app on the repository (free for open source; check its terms on the install page)
 - [ ] **(me)** On the first pull request that changes a dependency, check that Socket reports on it: its documentation lists pnpm 5 to 11 and not pnpm 12 (docs.socket.dev, updated 20 Nov), so it may not read this lockfile; if it stays silent, do not rely on it
@@ -251,6 +252,7 @@ The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is
 - [ ] Cookie `v2.<account id>.<session version>.<expiry>.<signature>`; the proxy checks signature and expiry; `requireSession()` also reads the account (version, disabled, role) and returns the account and role; `requireOwner()`
 - [ ] Attempt limits: failures stored per address (keyed hash) and account, the delay grows, never a hard lockout; an unknown username gets the same message and timing (dummy scrypt)
 - [ ] Fails closed when the database is unreachable
+- [ ] The unlock action reads form values with `String(formData.get(...))`, which turns a posted file into the text `[object File]` (found by a trial of `no-base-to-string`; the effect is a rejected login); handle the form values properly when the action is rewritten
 - [ ] Tests: wrong key, unknown-user timing, disabled account, expired and tampered cookie, an old v1 cookie refused, a version bump rejects old cookies
 - [ ] An automated gate smoke test in CI, replacing the manual checks in ARCHITECTURE section 13: build, start, then `curl` with no cookie, a forged, an expired and an other-secret cookie must get a redirect or 401 and no data
 - [ ] ARCHITECTURE section 14 rewritten for the new gate; CHANGELOG line (everyone signs in once after the release)
@@ -277,9 +279,9 @@ The rule is in `docs/PLANS.md` section 3. Phase 4, tentatively (each subphase is
 - **Done when:** the old key stops working after a change and other devices are signed out.
 
 ### 4.5 Strict lint and coverage · `chore/lint-strict`
-- [ ] **(me)** Approve the dev dependencies: `@vitest/coverage-v8`, and `knip` if you want it
-- [ ] Type-aware ESLint rules (`no-floating-promises`, `no-misused-promises` and similar); fix what they find
-- [ ] A coverage report in CI, with no threshold; ARCHITECTURE (testing) updated
+- [x] **(me)** Approve the dev dependencies: `@vitest/coverage-v8`, and `knip` if you want it (approved 30 Nov)
+- [x] Type-aware ESLint rules (`no-floating-promises`, `no-misused-promises` and similar); fix what they find
+- [x] A coverage report in CI, with no threshold; ARCHITECTURE (testing) updated
 - [ ] Optional: `knip` for unused code and dependencies
 - **Done when:** the new lint rules pass in CI and the coverage report appears on a pull request. No Prettier (decided 30 Nov).
 
@@ -444,6 +446,8 @@ Ideas that come up during the build go here instead of into the current task.
 - [ ] Change the access key from the site itself (after the MVP is deployed): a signed-in "Change key" screen that asks for the current key, takes a new one and applies it, replacing the manual steps of making a hash, editing `AUTH_KEY_HASH` in Vercel and redeploying; optionally also rotate the cookie secret to sign every device out. The current design is env-only and has no write path, so this needs one of: a small store for the hash and a session version (for example Vercel Edge Config or KV, which departs from "no database"), or the Vercel REST API with a token to update the variables and trigger a redeploy (a new high-value secret). Decide that first; keep the env values as the fallback so the gate still fails closed
 - [ ] 1Y range versus the live data window (found in the 3.5 CodeRabbit pass): live data covers 364 days but `rangeBounds("1y")` is 365 local days, so the oldest day of a 1Y view can undercount in live mode. Clip the 1Y bounds to `windowStart`, or test whether GitHub accepts a 365-day `contributionsCollection` (live run, mine) and widen `WINDOW_DAYS`
 - [ ] Empty heatmap hint always reads "Try a longer range, like 6 months" (odd at 6M and 1Y); show it only for Today, 1W and 1M after checking DESIGN.md §8
+- [ ] `src/proxy.ts` (the gate's first layer), the pages and layouts, and the UI components have no unit tests (about 45 files at 0% coverage; `src/lib` is about 92%)
+- [ ] `minimatch` denial-of-service advisory (GHSA-g3hv-75wg-m249, Dependabot alert 1): dev tooling only, through `eslint-config-next`; the `audit` job checks production dependencies only and stays green. Update `eslint-config-next` once it ships a fix, then dismiss or confirm the alert
 - [x] braces advisory GHSA-vfj7-8cjw-p6xm (dev-only, via eslint-config-next): run pnpm audit --fix once a patched version ships (29 Oct: `pnpm audit` no longer reports it)
 - [x] Upgrade Next.js from 16.4.1 to 16.4.6: seven moderate advisories, and the build had stopped on Next's security check (PR #27, released as 2.0.1, 27 Nov)
 - [x] Retire the `v2` branch config: `v2` and `feat/*` removed from `vercel.json`, `.coderabbit.yaml` deleted, stale lines in the docs updated (27 Nov)
