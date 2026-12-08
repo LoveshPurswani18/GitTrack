@@ -520,10 +520,15 @@ and saves it to `localStorage` (DESIGN.md §9). A tiny inline script in
   It relies on GitHub's dependency graph, which reads `pnpm-lock.yaml` (checked on 30 Nov: the graph
   lists the lockfile's npm packages, Dependabot raised an alert from it, and the compare API returns
   the lockfile changes of the Next.js upgrade together with its known vulnerabilities).
+- CodeQL (`.github/workflows/codeql.yml`) scans the JavaScript and TypeScript source on every
+  pull request, on pushes to `main` and `develop`, and weekly once the file is on `main`. It installs
+  and builds nothing. GitHub's default setup analysed only `main` and added no check to pull requests
+  into `develop`, so this workflow replaces it; default setup must stay off, or the upload is refused.
+  It is not a required check, and its findings appear under the repository's code scanning.
 - CI uses fixture data, fake gate values (`AUTH_KEY_HASH`, `AUTH_COOKIE_SECRET`, `GITHUB_USERNAME`)
-  set in the workflow, and no secrets: no `secrets.*`, no token of ours passed to a step (the read-only workflow token is the only credential, used by checkout and by zizmor's online checks), no database URL,
-  no live GitHub data, and no deploy. The token is read-only, and every action is pinned to a
-  full commit SHA.
+  set in the workflow, and no secrets: no `secrets.*`, no token of ours passed to a step (the workflow token is the only credential, used by checkout, by zizmor's online checks and by CodeQL's upload), no database URL,
+  no live GitHub data, and no deploy. The token is read-only in every job except CodeQL's, which adds
+  `security-events: write` to upload its results, and every action is pinned to a full commit SHA.
 - Dependabot (`.github/dependabot.yml`) updates only those action pins, weekly, into `develop`. It
   has no npm entry: routine npm version updates are not wanted (Next.js is pinned on purpose). Its
   `cooldown` of 7 days means a new action version is proposed only after it has been out for a
