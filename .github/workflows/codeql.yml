@@ -1,0 +1,40 @@
+name: CodeQL
+
+on:
+  # Every pull request, whatever its base branch, like the CI workflow.
+  pull_request:
+  push:
+    branches: [main, develop]
+  schedule:
+    # Weekly, Monday 05:41 UTC. GitHub runs scheduled workflows only from the default branch
+    # (`main`), so the weekly run starts once this file is on `main`.
+    - cron: "41 5 * * 1"
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress.
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Needed to upload the results to code scanning.
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          # JavaScript and TypeScript are analysed from source: nothing is installed or built.
+          build-mode: none
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:javascript-typescript
